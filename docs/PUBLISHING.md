@@ -67,7 +67,8 @@ before resuming.
 Both validate workspace versions, internal requirements and the publish
 order against Cargo metadata. `check` runs formatting, warning-denied
 all-target/all-feature Clippy, default and all-feature tests, and facade
-checks. `cargo package --workspace --locked` stages unpublished siblings
+checks. `cargo package --workspace --locked --exclude detamu-index-and-query`
+stages unpublished siblings
 together and verifies the archives. Inspect `target/package/*.crate` for
 registry-only internal dependencies, the SDK pin and the CLI binary.
 

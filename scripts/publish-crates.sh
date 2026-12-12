@@ -63,7 +63,7 @@ check_workspace() {
   cargo check --locked -p detamu --no-default-features --features code,surreal -p detamu-source-git -p detamu-language-rust -p detamu-language
   cargo check --locked -p detamu --features code,runtime,surreal
   cargo tree --locked --workspace --all-features -i surrealdb | grep -Fx "surrealdb v4.1.0"
-  cargo package --workspace --locked
+  cargo package --workspace --locked --exclude detamu-index-and-query
 }
 
 # cargo info can resolve a local workspace member. Read the public sparse
