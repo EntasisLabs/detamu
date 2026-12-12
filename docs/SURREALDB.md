@@ -54,3 +54,23 @@ Rust Git fixture (three entities, two relations). On separate offline copies:
   matched. This checks a small Detamu-only store, not arbitrary host data.
 
 See [release prerequisites](PUBLISHING.md#surrealdb-4-release-gate).
+
+## Native release dependency audit (0.3.0)
+
+Cargo.lock covers more targets than the binaries we ship. SurrealDB 4.1.0
+selects `jsonwebtoken` 11 with `aws_lc_rs` on native targets and `rust_crypto`
+on WebAssembly. The latter pulls in `rsa` 0.9.10 (RUSTSEC-2023-0071),
+`crypto-bigint` 0.5.5 (RUSTSEC-2026-0387) and `curve25519-dalek` 4.1.3
+(RUSTSEC-2026-0620). None is in the locked CLI graph for the four native
+release targets. This assessment does not cover WebAssembly or consumers
+that enable other features through dependency unification.
+
+Keep these alerts visible. The RSA fix requires `rsa` 0.10, outside the
+range accepted by `jsonwebtoken` 11. Recheck when SurrealDB updates its JWT
+dependency, and before adding targets or changing crypto features. Run
+`cargo audit` and compare each target in `.github/workflows/release.yml`:
+
+```sh
+cargo tree --locked -p detamu-engine --target x86_64-unknown-linux-gnu --prefix none
+cargo tree --locked --workspace --all-features --target wasm32-unknown-unknown -i rsa
+```
