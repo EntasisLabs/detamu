@@ -150,7 +150,16 @@ tag.
 
 ## Medousa dependency
 
-For embedded querying, runtime discovery, and Surreal storage, Medousa can use:
+For the embedded indexing configuration checked by preflight, use:
+
+```toml
+detamu = { version = "0.3", default-features = false, features = ["code", "surreal"] }
+detamu-source-git = "0.3"
+detamu-language = "0.3"
+detamu-language-rust = "0.3"
+```
+
+For runtime discovery as well, change the facade dependency to:
 
 ```toml
 [dependencies]
