@@ -4,6 +4,19 @@ Detamu uses one synchronized workspace version. Every internal dependency carrie
 both a local `path` and a crates.io `version`, so local development uses the
 workspace while published manifests resolve entirely through the registry.
 
+## SurrealDB 4 release gate
+
+The 0.2.0 artifacts and examples below target SurrealDB 3. The next release
+must use a new synchronized breaking version (for example, 0.3.0), not a
+0.2.x patch: `SurrealStore::new` and `database()` expose SDK types, and
+the on-disk format changes. Update the workspace version, all internal
+requirements, lockfile, consumer examples and [migration notes](SURREALDB.md)
+together. Verify the native Rust floor on CI and run the preflight below.
+Publish dependencies before the facade and CLI; then verify a registry-only
+consumer with `default-features = false`, `code,surreal`, matching language
+and Git crates and a single `surrealdb = "=4.1.0"`. Until then use matching
+local paths for testing, not a mix of these crates and published 0.2.0.
+
 ## Public entry points
 
 Most consumers should start with the `detamu` facade:

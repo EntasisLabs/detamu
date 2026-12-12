@@ -10,7 +10,8 @@ homepage.workspace = true
 readme.workspace = true
 keywords.workspace = true
 categories.workspace = true
-rust-version.workspace = true
+# SurrealDB 4.1 pulls in sysinfo 0.39.
+rust-version = "1.95"
 
 [dependencies]
 async-trait.workspace = true

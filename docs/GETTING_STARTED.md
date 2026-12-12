@@ -144,13 +144,18 @@ graphs.
 
 ## Persistent storage from Rust
 
+This checkout uses SurrealDB **4.1.0** for the CLI and `surreal` feature
+(Rust 1.95 or newer required by dependencies). Published Detamu 0.2.0
+uses SurrealDB 3. Read the [migration and rollback notes](SURREALDB.md)
+before opening an existing directory.
+
 Use SurrealKV when snapshots should survive process restarts:
 
 ```rust,no_run
 use std::sync::Arc;
-use detamu_surreal::SurrealStore;
+use detamu::surreal::{SurrealStore, SurrealStoreError};
 
-# async fn open() -> Result<(), detamu_surreal::SurrealError> {
+# async fn open() -> Result<(), SurrealStoreError> {
 let store = Arc::new(
     SurrealStore::surrealkv("./data/detamu.surrealkv", "detamu", "detamu").await?,
 );
@@ -159,6 +164,11 @@ let store = Arc::new(
 ```
 
 Pass the store to `Detamu::builder` and the query facades as `Arc<dyn DetamuStore>`.
+Hosts supplying their own `Surreal<Db>` must use the same SDK version,
+select the namespace and database, then call `SurrealStore::new(db)` and
+`store.ensure_schema().await?` before sharing the store. For a controlled
+reopen, quiesce all users, await `store.database().shutdown()` (affects
+all handles), then drop every handle before opening the directory again.
 
 ## Query surfaces
 

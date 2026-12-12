@@ -175,8 +175,8 @@ impl SurrealStore<Db> {
         namespace: &str,
         database: &str,
     ) -> Result<Self, SurrealStoreError> {
-        let path = path.as_ref().to_string_lossy().into_owned();
-        let db = Surreal::new::<SurrealKv>(path).await?;
+        // String endpoints interpret `?` as datastore options in SurrealDB 4.
+        let db = Surreal::new::<SurrealKv>(path.as_ref()).await?;
         db.use_ns(namespace).use_db(database).await?;
         let store = Self::new(db);
         store.ensure_schema().await?;

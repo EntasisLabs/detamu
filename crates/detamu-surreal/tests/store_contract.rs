@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use detamu_core::{
     AnalysisCoverage, AnalysisDiagnostic, DiagnosticSeverity, ObservationBatch, ObserverProvenance,
 };
@@ -8,7 +10,10 @@ use detamu_model_code::{
 };
 use detamu_store::{DetamuStore, InMemoryStore, RelationDirection, SnapshotRecord};
 use detamu_surreal::SurrealStore;
-use tokio::time::{Duration, sleep};
+use surrealdb::{
+    Surreal,
+    engine::local::{Db, SurrealKv},
+};
 
 fn fixture() -> ObservationBatch {
     let revision = RevisionId::new(RepositoryId::new("detamu"), GitOid::new("abc123"));
@@ -220,20 +225,49 @@ async fn surrealkv_survives_reopen() {
     let snapshot = batch.snapshot.clone();
     let entity = batch.entities[0].entity.id.clone();
     {
-        let store = SurrealStore::surrealkv(&database_path, "detamu_test", "persistent")
+        let db: Surreal<Db> =
+            Surreal::new::<SurrealKv>(database_path.to_string_lossy().into_owned())
+                .await
+                .expect("host opens database");
+        db.use_ns("detamu_test")
+            .use_db("persistent")
             .await
-            .expect("open");
+            .expect("select database");
+        let surreal = SurrealStore::new(db).with_write_batch_size(1);
+        surreal
+            .ensure_schema()
+            .await
+            .expect("host initializes schema");
+        let handle: &Surreal<Db> = surreal.database();
+        let store: Arc<dyn DetamuStore> = Arc::new(surreal.clone());
         store
             .ingest(batch.clone())
             .await
             .expect("persistent ingest");
+        drop(store);
+        handle.shutdown().await.expect("flush and shut down");
     }
-    sleep(Duration::from_millis(250)).await;
     let reopened = SurrealStore::surrealkv(&database_path, "detamu_test", "persistent")
         .await
         .expect("reopen");
     assert_eq!(
+        reopened.snapshot(&snapshot).await.expect("snapshot"),
+        Some(SnapshotRecord::from(&batch))
+    );
+    assert_eq!(
+        reopened
+            .relations(&snapshot, &entity, RelationDirection::Outgoing)
+            .await
+            .expect("outgoing"),
+        batch.relations
+    );
+    assert_eq!(
         reopened.entity(&snapshot, &entity).await.expect("lookup"),
         Some(batch.entities[0].clone())
     );
+    reopened
+        .database()
+        .shutdown()
+        .await
+        .expect("close reopened store");
 }
