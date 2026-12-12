@@ -6,12 +6,15 @@ workspace while published manifests resolve entirely through the registry.
 
 ## SurrealDB 4 release gate
 
-The 0.2.0 artifacts and examples below target SurrealDB 3. The next release
-must use a new synchronized breaking version (for example, 0.3.0), not a
-0.2.x patch: `SurrealStore::new` and `database()` expose SDK types, and
-the on-disk format changes. Update the workspace version, all internal
-requirements, lockfile, consumer examples and [migration notes](SURREALDB.md)
-together. Verify the native Rust floor on CI and run the preflight below.
+Detamu 0.3.0 moves the native adapter and CLI from SurrealDB 3.2.3 to
+**4.1.0** (Rust 1.95+). This is a breaking change: `SurrealStore::new`
+and `database()` expose SDK types and the on-disk format changes. Upgrade
+all Detamu dependencies together. Back up offline and rebuild reproducible
+indexes in a new directory; there is no automatic conversion. Follow the
+[migration and rollback notes](SURREALDB.md) before opening existing data.
+The bounded-memory indexing and query paths are unchanged.
+
+Require green native minimum-version CI and the preflight below.
 Publish dependencies before the facade and CLI; then verify a registry-only
 consumer with `default-features = false`, `code,surreal`, matching language
 and Git crates and a single `surrealdb = "=4.1.0"`. Until then use matching
@@ -23,14 +26,14 @@ Most consumers should start with the `detamu` facade:
 
 ```toml
 [dependencies]
-detamu = "0.2"
+detamu = "0.3"
 ```
 
 Its default features expose generic queries and runtime discovery in addition to
 the kernel, model contracts, SDK, and store contract. Features are additive:
 
 ```toml
-detamu = { version = "0.2", features = ["code", "surreal"] }
+detamu = { version = "0.3", features = ["code", "surreal"] }
 ```
 
 - `query`: generic snapshot filtering, traversal, and diffs;
@@ -43,42 +46,30 @@ Specialized embedders may depend directly on crates such as `detamu-sdk`,
 `detamu-source-git`, or a language adapter. The standalone CLI installs with:
 
 ```bash
-cargo install detamu-engine
+# Once 0.3.0 is published:
+cargo install --locked detamu-engine --version 0.3.0
 ```
 
 ## Preflight
 
-The workspace crates are published on [crates.io](https://crates.io/crates/detamu).
-Before a new release, confirm the target version is still available:
-
-```bash
-cargo search detamu --limit 100
-```
-
-Run the guarded release check from a clean toolchain environment:
-
-```bash
-./scripts/publish-crates.sh check
-```
-
-This runs formatting, warning-denied Clippy with all features, all-feature tests,
-and archive generation for every workspace crate. Archive generation uses
-`--no-verify` because an initial multi-crate release cannot registry-resolve its
-dependencies until the earlier crates have been published; workspace compilation
-and tests provide the build verification before release.
-
-Review packaged contents when needed with:
-
-```bash
-cargo package -p detamu --list
-cargo package -p detamu-engine --list
-```
-
-Inspect the current release progress without uploading anything:
+From a clean commit with current stable Cargo, rustfmt, Clippy, Git,
+Bash, curl and Python 3.8+, check exact versions on the public crates.io
+sparse index and run the local preflight. Neither command uploads anything.
+`pending` means the version is absent, not that it is reserved. A failed
+lookup or yanked version stops the check; verify any existing release
+before resuming.
 
 ```bash
 ./scripts/publish-crates.sh status
+./scripts/publish-crates.sh check
 ```
+
+Both validate workspace versions, internal requirements and the publish
+order against Cargo metadata. `check` runs formatting, warning-denied
+all-target/all-feature Clippy, default and all-feature tests, and facade
+checks. `cargo package --workspace --locked` stages unpublished siblings
+together and verifies the archives. Inspect `target/package/*.crate` for
+registry-only internal dependencies, the SDK pin and the CLI binary.
 
 ## Shipping a release
 
@@ -89,7 +80,7 @@ registry token stored in the repository.
 1. Land the version bump on `main`. `[workspace.package].version` and every
    internal `workspace.dependencies` pin must be the same value.
 2. Tag that commit and push the tag. The tag must be `v` plus the workspace
-   version (`v0.2.0` for workspace version `0.2.0`):
+   version (`v0.3.0` for workspace version `0.3.0`):
 
 ```bash
 VERSION="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\([^"]*\)"/\1/p' Cargo.toml)"
@@ -146,11 +137,10 @@ detamu
 detamu-engine
 ```
 
-After the crates are on the index, verify the facade and the CLI crate from
-outside the workspace:
+After the crates are on the index, set `VERSION` as above, then run from
+a directory outside the workspace:
 
 ```bash
-VERSION="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\([^"]*\)"/\1/p' Cargo.toml)"
 cargo info "detamu@${VERSION}"
 cargo info "detamu-engine@${VERSION}"
 ```
@@ -164,7 +154,7 @@ For embedded querying, runtime discovery, and Surreal storage, Medousa can use:
 
 ```toml
 [dependencies]
-detamu = { version = "0.2", features = ["code", "runtime", "surreal"] }
+detamu = { version = "0.3", features = ["code", "runtime", "surreal"] }
 ```
 
 This does not install Lizard or language-server executables. Medousa Packages
@@ -175,11 +165,11 @@ If Medousa needs to run indexing in-process, add the analyzer crates it actually
 hosts rather than enabling a monolithic agent bundle:
 
 ```toml
-detamu-code-coverage = "0.2"
-detamu-language-lizard = "0.2"
-detamu-language-rust = "0.2"
-detamu-language-rust-analyzer = "0.2"
-detamu-source-git = "0.2"
+detamu-code-coverage = "0.3"
+detamu-language-lizard = "0.3"
+detamu-language-rust = "0.3"
+detamu-language-rust-analyzer = "0.3"
+detamu-source-git = "0.3"
 ```
 
 This preserves Detamu's hexagonal boundary: the facade supplies contracts and

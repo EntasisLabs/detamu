@@ -9,14 +9,14 @@
 
 use std::sync::Arc;
 
+use detamu::code::AvecCodeScorer;
+use detamu::code_query::{CodeEntityFilter, CodeEntitySummary, CodeQuery};
+use detamu::model::SourceRequest;
+use detamu::sdk::Detamu;
+use detamu::store::InMemoryStore;
 use detamu_language::LanguagePack;
 use detamu_language_rust::RustLanguagePack;
-use detamu_model::SourceRequest;
-use detamu_model_code::AvecCodeScorer;
-use detamu_query_code::{CodeEntityFilter, CodeEntitySummary, CodeQuery};
-use detamu_sdk::Detamu;
 use detamu_source_git::{GitRepositoryAnalyzer, GitRepositorySource};
-use detamu_store::InMemoryStore;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {

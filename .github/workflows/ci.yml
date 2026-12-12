@@ -48,3 +48,16 @@ jobs:
 
       - name: Install script self-test
         run: DETAMU_SELF_TEST=1 bash scripts/install.sh
+
+  native-msrv:
+    name: Native Rust 1.95.0
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.95.0
+      - uses: Swatinem/rust-cache@v2
+      # Explicit override: rust-toolchain.toml selects stable for development.
+      - run: cargo +1.95.0 check --locked --workspace --all-features
+      - run: cargo +1.95.0 check --locked -p detamu --features code,runtime,surreal

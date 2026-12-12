@@ -60,6 +60,11 @@ evidence is never treated as “safe.”
 
 ## Try it in two minutes
 
+**Upgrading to 0.3.0:** Building the CLI or using the `surreal` feature
+requires Rust 1.95+ and uses SurrealDB 4.1.0. Do not reuse a 0.2.x store
+in place. Back it up offline and rebuild into a new directory; see the
+[migration and rollback guide](https://github.com/EntasisLabs/detamu/blob/main/docs/SURREALDB.md).
+
 The user-facing program is the `detamu` binary from the
 [`detamu-engine`](https://crates.io/crates/detamu-engine) crate. Build it from
 crates.io, or install a GitHub Release archive for Linux x86_64, macOS arm64,
@@ -67,9 +72,10 @@ macOS x86_64, or Windows x86_64. Release archives appear when a `v*` tag is
 pushed; `scripts/install.sh` checks the archive against `sha256sums.txt`.
 
 ```bash
-cargo install detamu-engine
+# Once 0.3.0 is published:
+cargo install --locked detamu-engine --version 0.3.0
 
-# After a release tag exists. Pin one with DETAMU_VERSION=v0.2.0.
+# After a release tag exists. Pin one with DETAMU_VERSION=v0.3.0.
 curl -fsSL https://raw.githubusercontent.com/EntasisLabs/detamu/main/scripts/install.sh | bash
 
 detamu doctor
@@ -140,7 +146,7 @@ Full walkthrough: [Getting started](docs/GETTING_STARTED.md).
 
 ```toml
 [dependencies]
-detamu = { version = "0.2", features = ["code", "runtime", "surreal"] }
+detamu = { version = "0.3", features = ["code", "runtime", "surreal"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 

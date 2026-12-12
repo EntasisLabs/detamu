@@ -18,9 +18,10 @@ Windows x86_64. `scripts/install.sh` downloads one and checks it against
 `sha256sums.txt`.
 
 ```bash
-cargo install detamu-engine
+# Once 0.3.0 is published:
+cargo install --locked detamu-engine --version 0.3.0
 
-# After a release tag exists. Pin one with DETAMU_VERSION=v0.2.0.
+# After a release tag exists. Pin one with DETAMU_VERSION=v0.3.0.
 curl -fsSL https://raw.githubusercontent.com/EntasisLabs/detamu/main/scripts/install.sh | bash
 
 detamu --version
@@ -101,7 +102,7 @@ Most embedders depend on the public facade:
 
 ```toml
 [dependencies]
-detamu = { version = "0.2", features = ["code", "runtime", "surreal"] }
+detamu = { version = "0.3", features = ["code", "runtime", "surreal"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
@@ -144,7 +145,7 @@ graphs.
 
 ## Persistent storage from Rust
 
-This checkout uses SurrealDB **4.1.0** for the CLI and `surreal` feature
+Detamu 0.3.0 uses SurrealDB **4.1.0** for the CLI and `surreal` feature
 (Rust 1.95 or newer required by dependencies). Published Detamu 0.2.0
 uses SurrealDB 3. Read the [migration and rollback notes](SURREALDB.md)
 before opening an existing directory.
@@ -185,7 +186,7 @@ See [Querying Detamu](QUERYING.md) for protocol details and Rust snippets.
 
 ## What to expect today
 
-Detamu 0.2 indexes a commit, serves ACC-style queries, and can hand analysis to
+Detamu 0.3 indexes a commit, serves ACC-style queries, and can hand analysis to
 any language server you register:
 
 - Rust Tree-sitter analysis runs in-process. Source reads stay near 4 MiB per

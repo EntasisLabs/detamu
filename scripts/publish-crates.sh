@@ -33,55 +33,59 @@ CRATES=(
 # Every publishable workspace member must appear above, in dependency order.
 # examples/index-and-query stays publish = false and is intentionally omitted.
 verify_publish_list() {
-  local missing=0
-  local member manifest name crate listed
-  while IFS= read -r member; do
-    manifest="${member}/Cargo.toml"
-    if [[ ! -f "$manifest" ]]; then
-      echo "workspace member ${member} has no Cargo.toml" >&2
-      missing=1
-      continue
-    fi
-    if grep -q '^publish = false$' "$manifest"; then
-      continue
-    fi
-    name="$(sed -n 's/^name = "\([^"]*\)"/\1/p' "$manifest" | head -n 1)"
-    listed=0
-    for crate in "${CRATES[@]}"; do
-      if [[ "$crate" == "$name" ]]; then
-        listed=1
-        break
-      fi
-    done
-    if [[ "$listed" -eq 0 ]]; then
-      echo "publish list is missing ${name} (${manifest})" >&2
-      missing=1
-    fi
-  done < <(sed -n '/^members = \[/,/^\]/p' Cargo.toml | sed -n 's/^[[:space:]]*"\([^"]*\)".*/\1/p')
-
-  for crate in "${CRATES[@]}"; do
-    if ! grep -R -q --include=Cargo.toml "^name = \"${crate}\"$" crates; then
-      echo "publish list names ${crate}, which is not a crate in crates/" >&2
-      missing=1
-    fi
-  done
-
-  if [[ "$missing" -ne 0 ]]; then
-    return 1
-  fi
+  cargo metadata --locked --format-version 1 --no-deps | python3 -c '
+import json, sys
+version, *order = sys.argv[1:]
+packages = {p["name"]: p for p in json.load(sys.stdin)["packages"]}
+public = {name for name, p in packages.items() if p["publish"] != []}
+if public != set(order) or len(order) != len(public):
+    sys.exit(f"Duplicate or mismatched publish list: {public ^ set(order)}")
+for name, package in packages.items():
+    if package["version"] != version:
+        sys.exit(f"Wrong workspace version for {name}")
+    for dep in package["dependencies"]:
+        sibling = dep["name"]
+        if sibling not in packages and not dep.get("path"):
+            continue
+        if sibling not in public or not dep.get("path") or dep["req"] != "^" + version:
+            sys.exit(f"Invalid internal requirement: {name} -> {sibling}")
+        if name in public and order.index(sibling) >= order.index(name):
+            sys.exit(f"Publish {sibling} before {name}")
+' "$VERSION" "${CRATES[@]}"
 }
 
 check_workspace() {
   verify_publish_list
   cargo fmt --all --check
-  cargo clippy --workspace --all-targets --all-features -- -D warnings
-  cargo test --workspace --all-features
-  cargo package --workspace --no-verify --allow-dirty
+  cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+  cargo test --locked --workspace
+  cargo test --locked --workspace --all-features
+  cargo check --locked -p detamu --no-default-features --features code,surreal
+  cargo check --locked -p detamu --features code,runtime,surreal
+  cargo tree --locked --workspace --all-features -i surrealdb | grep -Fx "surrealdb v4.1.0"
+  cargo package --workspace --locked
 }
 
+# cargo info can resolve a local workspace member. Read the public sparse
+# index directly; only a valid response missing the version means pending.
 crate_is_published() {
-  local crate="$1"
-  cargo info "${crate}@${VERSION}" --registry crates-io >/dev/null 2>&1
+  local crate="$1" state
+  state="$(curl -qfsS --max-time 30 --retry 2 "https://index.crates.io/de/ta/$crate" | python3 -c '
+import json, sys
+name, version = sys.argv[1:]
+rows = [json.loads(line) for line in sys.stdin]
+if not rows or any(row["name"] != name for row in rows):
+    sys.exit("Unexpected crates.io index response")
+for row in rows:
+    if row["vers"] == version:
+        if row["yanked"]:
+            sys.exit(f"{name}@{version} is yanked")
+        print("published")
+        break
+else:
+    print("pending")
+' "$crate" "$VERSION")" || exit 1
+  [[ "$state" == published ]]
 }
 
 wait_for_registry() {
@@ -102,6 +106,7 @@ case "$MODE" in
     check_workspace
     ;;
   status)
+    verify_publish_list
     for crate in "${CRATES[@]}"; do
       if crate_is_published "$crate"; then
         echo "published ${crate}@${VERSION}"
@@ -115,7 +120,7 @@ case "$MODE" in
       echo "Refusing to publish. Re-run with DETAMU_PUBLISH=1 after reviewing the release." >&2
       exit 2
     fi
-    if [[ -n "$(git status --porcelain)" ]]; then
+    if ! changes="$(git status --porcelain)" || [[ -n "$changes" ]]; then
       echo "Refusing to publish from a dirty worktree." >&2
       exit 2
     fi
@@ -126,7 +131,7 @@ case "$MODE" in
         continue
       fi
       echo "Publishing ${crate}@${VERSION}"
-      if ! cargo publish --locked -p "$crate"; then
+      if ! cargo publish --registry crates-io --locked -p "$crate"; then
         # The upload can succeed even if Cargo loses the response. Recheck the
         # exact registry version before treating the command failure as fatal.
         if crate_is_published "$crate"; then

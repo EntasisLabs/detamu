@@ -1,11 +1,11 @@
 # Native SurrealDB 4.1 storage transition
 
-Detamu pins `surrealdb = "=4.1.0"` with `kv-mem` and `kv-surrealkv`,
+Detamu 0.3.0 pins `surrealdb = "=4.1.0"` with `kv-mem` and `kv-surrealkv`,
 without SDK defaults. A host passing a client directly must resolve that
 same crate. Check `cargo tree -i surrealdb` and `cargo tree -i surrealdb-types`
 in the final application. Memory stores have no on-disk migration.
 
-## Moving from 3.x
+## Moving from Detamu 0.2.x (SurrealDB 3.x)
 
 `ensure_schema` updates Detamu field definitions **after** opening a database.
 It is not a file-format converter. SurrealDB 4.1 guards against opening
@@ -41,13 +41,13 @@ or fall back to memory. Treat an open error as a stop condition.
 Detamu 0.2.0 with SurrealDB 3.2.3 / SurrealKV 0.21.2 indexed a two-function
 Rust Git fixture (three entities, two relations). On separate offline copies:
 
-- The 4.1.0 CLI refused the directory both by default and with the suggested
+- The Detamu CLI linked to SurrealDB 4.1.0 refused the directory both by default and with the suggested
   `SURREAL_EXPERIMENTAL_UPGRADE_FROM_3X=true` environment variable. The old
   CLI could still read the default-refused copy with identical `snapshots`.
 - On a third copy a one-off Rust SDK probe passed
   `Config::default().datastore_option("experimental_upgrade_from_3x", true)`
   alongside the clone path to `Surreal::new::<SurrealKv>((path, config))`,
-  awaited startup and `db.shutdown()`, then exited. The normal 4.1.0 CLI
+  awaited startup and `db.shutdown()`, then exited. The normal Detamu CLI
   reopened the converted directory without options. `snapshots` and Rust
   function `find` JSON matched 3.2.3 byte for byte. Reindexing the same OID
   and reopening preserved the query result. A fresh 4.1.0 rebuild also
